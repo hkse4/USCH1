@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>كويز ديناميكي مع رابط</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    direction: rtl;
+    max-width: 700px;
+    margin: auto;
+    padding: 15px;
+    background: #f9f9f9;
+    color: #222;
+    transition: background-color 0.3s, color 0.3s;
+  }
+  body.dark {
+    background: #222;
+    color: #eee;
+  }
+  h1, h2 {
+    text-align: center;
+  }
+  button, input, select {
+    font-size: 16px;
+    margin: 5px 0;
+  }
+  button {
+    cursor: pointer;
+    padding: 8px 12px;
+    border: none;
+    background-color: #007bff;
+    color: white;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+  }
+  button:hover {
+    background-color: #0056b3;
+  }
+  .question-container {
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 20px;
+    background: white;
+  }
+  body.dark .question-container {
+    background: #333;
+    border-color: #555;
+  }
+  label {
+    display: block;
+    margin-bottom: 4px;
+  }
+  input[type="text"] {
+    width: 100%;
+    padding: 6px;
+    box-sizing: border-box;
+  }
+  .option {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .option input[type="text"] {
+    flex-grow: 1;
+    margin-left: 8px;
+  }
+  .option button {
+    background-color: #d9534f;
+    padding: 5px 10px;
+  }
+  .option button:hover {
+    background-color: #c9302c;
+  }
+  .correct-label {
+    color: green;
+    font-weight: bold;
+  }
+  .wrong-label {
+    color: red;
+    font-weight: bold;
+  }
+  #quiz-container {
+    margin-top: 30px;
+  }
+  .answer-label {
+    display: block;
+    margin: 6px 0;
+    padding: 6px 10px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 0.3s, border-color 0.3s;
+  }
+  .answer-label.correct {
+    background-color: #c8e6c9;
+    border-color: #388e3c;
+    color: #2e7d32;
+  }
+  .answer-label.wrong {
+    background-color: #ffcdd2;
+    border-color: #d32f2f;
+    color: #b71c1c;
+  }
+  #result {
+    margin-top: 20px;
+    padding: 15px;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: 0 0 8px rgba(0,0,0,0.1);
+  }
+  body.dark #result {
+    background: #444;
+  }
+  #themeToggle {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background-color: #007bff;
+    border: none;
+    border-radius: 20px;
+    padding: 8px 15px;
+    color: white;
+    cursor: pointer;
+    z-index: 1000;
+  }
+  #linkOutput {
+    width: 100%;
+    margin-top: 10px;
+    font-size: 14px;
+    padding: 8px;
+    box-sizing: border-box;
+  }
+</style>
+</head>
+<body>
+
+<button id="themeToggle">وضع داكن</button>
+
+<h1>كويز ديناميكي مع رابط مشاركة</h1>
+
+<div id="creator-section">
+  <button onclick="addQuestion()">➕ إضافة سؤال جديد</button>
+  <div id="questions-list"></div>
+  <button onclick="generateLink()" style="margin-top:15px;">توليد رابط المشاركة</button>
+  <textarea id="linkOutput" readonly placeholder="الرابط سيظهر هنا"></textarea>
+</div>
+
+<div id="quiz-section" style="display:none;">
+  <h2 id="quiz-title">الكويز</h2>
+  <div id="quiz-container"></div>
+  <button id="submitQuizBtn" onclick="submitQuiz()">إرسال الإجابات</button>
+  <button onclick="restartQuiz()" style="display:none;" id="retryBtn">إعادة المحاولة</button>
+  <div id="result"></div>
+  <button onclick="backToCreator()" style="margin-top:15px;">العودة لإنشاء كويز جديد</button>
+</div>
+
+<script>
+  // ثيم داكن/فاتح
+  const themeToggle = document.getElementById('themeToggle');
+  themeToggle.onclick = () => {
+    document.body.classList.toggle('dark');
+    themeToggle.textContent = document.body.classList.contains('dark') ? 'الوضع الفاتح' : 'وضع داكن';
+  };
+
+  // بيانات الأسئلة (تخزين داخلي)
+  let questionsData = [];
+
+  // إضافة سؤال جديد
+  function addQuestion() {
+    const questionIndex = questionsData.length;
+    const container = document.createElement('div');
+    container.className = 'question-container';
+    container.id = `question-${questionIndex}`;
+
+    container.innerHTML = `
+      <label>نص السؤال:</label>
+      <input type="text" placeholder="أدخل نص السؤال هنا" oninput="updateQuestionText(${questionIndex}, this.value)" />
+
+      <div id="options-${questionIndex}">
+        <!-- خيارات ستضاف هنا -->
+      </div>
+
+      <button onclick="addOption(${questionIndex})">➕ إضافة خيار</button>
+      <button style="background-color:#d9534f;margin-top:10px;" onclick="removeQuestion(${questionIndex})">🗑️ حذف السؤال</button>
+    `;
+
+    document.getElementById('questions-list').appendChild(container);
+
+    questionsData.push({
+      question: '',
+      options: [],
+      answer: null
+    });
+  }
+
+  // حذف سؤال
+  function removeQuestion(index) {
+    questionsData.splice(index, 1);
+    refreshQuestionsUI();
+  }
+
+  // تحديث واجهة الأسئلة بالكامل بعد حذف/تعديل
+  function refreshQuestionsUI() {
+    const list = document.getElementById('questions-list');
+    list.innerHTML = '';
+    questionsData.forEach((q, i) => {
+      const container = document.createElement('div');
+      container.className = 'question-container';
+      container.id = `question-${i}`;
+
+      container.innerHTML = `
+        <label>نص السؤال:</label>
+        <input type="text" value="${escapeHtml(q.question)}" oninput="updateQuestionText(${i}, this.value)" />
+
+        <div id="options-${i}"></div>
+
+        <button onclick="addOption(${i})">➕ إضافة خيار</button>
+        <button style="background-color:#d9534f;margin-top:10px;" onclick="removeQuestion(${i})">🗑️ حذف السؤال</button>
+      `;
+
+      list.appendChild(container);
+
+      // إضافة الخيارات
+      const optionsDiv = container.querySelector(`#options-${i}`);
+      q.options.forEach((opt, idx) => {
+        const optDiv = document.createElement('div');
+        optDiv.className = 'option';
+        optDiv.innerHTML = `
+          <input type="radio" name="correct-${i}" ${q.answer === idx ? 'checked' : ''} onchange="setCorrectAnswer(${i}, ${idx})" />
+          <input type="text" value="${escapeHtml(opt)}" oninput="updateOptionText(${i}, ${idx}, this.value)" placeholder="نص الخيار" />
+          <button onclick="removeOption(${i}, ${idx})">🗑️</button>
+        `;
+        optionsDiv.appendChild(optDiv);
+      });
+    });
+  }
+
+  // تحديث نص السؤال
+  function updateQuestionText(qIndex, text) {
+    questionsData[qIndex].question = text;
+  }
+
+  // إضافة خيار لسؤال معين
+  function addOption(qIndex) {
+    questionsData[qIndex].options.push('');
+    refreshQuestionsUI();
+  }
+
+  // حذف خيار من سؤال معين
+  function removeOption(qIndex, optIndex) {
+    questionsData[qIndex].options.splice(optIndex,
